@@ -242,6 +242,7 @@ extern "system" {
     pub(crate) fn TrackPopupMenu(menu: Handle, flags: u32, x: i32, y: i32, reserved: i32, hwnd: Handle, rect: *const c_void) -> i32;
     pub(crate) fn DestroyMenu(menu: Handle) -> i32;
     pub(crate) fn FindWindowW(class: *const u16, window: *const u16) -> Handle;
+    pub(crate) fn RegisterWindowMessageW(name: *const u16) -> u32;
     pub(crate) fn GetWindowThreadProcessId(hwnd: Handle, pid: *mut u32) -> u32;
     pub(crate) fn GetSystemMetrics(index: i32) -> i32;
     pub(crate) fn GetSystemMetricsForDpi(index: i32, dpi: u32) -> i32;

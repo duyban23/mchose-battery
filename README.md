@@ -21,12 +21,13 @@ but only the K7 Ultra has been verified.
 
 - One-shot battery read, console polling, or a system-tray icon.
 - Tray icon shows the battery percentage in bold Segoe UI with a thin level bar
-  and per-pixel-alpha text, sized for the display DPI. It follows the taskbar's
-  light/dark theme and colours by state: normal text colour when on battery,
-  red at or below 15%, green while charging, blue at 100% on power, grey when
-  no mouse answers. Hovering shows `MCHOSE 90% 2.4G`; right-click offers
+  and per-pixel-alpha text, sized for the display DPI. Colours come from the
+  Blood palette (`#e62a45` red / `#d1bc8c` bone / `#8fae7c` green) and follow
+  the taskbar's light/dark theme: blood red normally, brighter alarm red at or
+  below 15%, green while charging, bone at 100% on power, muted grey when no
+  mouse answers. Hovering shows `MCHOSE 90% 2.4G`; right-click offers
   **Refresh** / **Exit**.
-- Updates every 5 seconds.
+- Updates every 5 seconds; the icon re-adds itself if Explorer restarts.
 - Runs with no console window (`windows_subsystem = "windows"`).
 - Single-instance guard: launching it twice will not create a second tray icon.
   The mutex is scoped to the user's SID, and an existing tray window only counts
