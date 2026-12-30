@@ -12,16 +12,20 @@
 mod autostart;
 mod ffi;
 mod hid;
+mod icon;
 mod tray;
 
 use std::thread::sleep;
 use std::time::Duration;
 
 use autostart::set_autostart;
+use ffi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
 use hid::probe;
 use tray::run_tray;
 
 fn main() {
+    // Crisp tray icon on scaled displays; ignored if the OS (or a manifest) already set it.
+    unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--install") {
         match set_autostart(true) {
@@ -44,7 +48,7 @@ fn main() {
     let watch = args.iter().any(|a| a == "--watch" || a == "-w");
     loop {
         match probe() {
-            Some((long, _, _)) => println!("{}", long),
+            Some(reading) => println!("{}", reading.long),
             None => eprintln!("no responding MCHOSE mouse found"),
         }
         if !watch {
