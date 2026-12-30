@@ -18,6 +18,9 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 type Handle = *mut c_void;
+// Win32 BOOLEAN is 8-bit; only the low byte is defined by the HID ABI.
+type Boolean = u8;
+const HIDP_STATUS_SUCCESS: i32 = 0x0011_0000;
 const INVALID: Handle = usize::MAX as Handle;
 const HKEY_CURRENT_USER: Handle = 0x8000_0001_usize as Handle;
 
@@ -165,11 +168,11 @@ struct NotifyIconDataW {
 #[link(name = "hid")]
 extern "system" {
     fn HidD_GetHidGuid(guid: *mut Guid);
-    fn HidD_GetAttributes(handle: Handle, attributes: *mut HiddAttributes) -> i32;
-    fn HidD_GetPreparsedData(handle: Handle, preparsed: *mut Handle) -> i32;
-    fn HidD_FreePreparsedData(preparsed: Handle) -> i32;
-    fn HidD_SetFeature(handle: Handle, buffer: *mut u8, length: u32) -> i32;
-    fn HidD_GetFeature(handle: Handle, buffer: *mut u8, length: u32) -> i32;
+    fn HidD_GetAttributes(handle: Handle, attributes: *mut HiddAttributes) -> Boolean;
+    fn HidD_GetPreparsedData(handle: Handle, preparsed: *mut Handle) -> Boolean;
+    fn HidD_FreePreparsedData(preparsed: Handle) -> Boolean;
+    fn HidD_SetFeature(handle: Handle, buffer: *mut u8, length: u32) -> Boolean;
+    fn HidD_GetFeature(handle: Handle, buffer: *mut u8, length: u32) -> Boolean;
     fn HidP_GetCaps(preparsed: Handle, caps: *mut HidpCaps) -> i32;
 }
 
@@ -347,14 +350,13 @@ fn open_candidates() -> io::Result<Vec<Device>> {
             continue;
         }
         let mut caps = MaybeUninit::<HidpCaps>::uninit();
-        let ok = unsafe { HidP_GetCaps(prepared, caps.as_mut_ptr()) };
-        let caps = if ok == 0 {
+        let status = unsafe { HidP_GetCaps(prepared, caps.as_mut_ptr()) };
+        if status != HIDP_STATUS_SUCCESS {
             unsafe { HidD_FreePreparsedData(prepared) };
             unsafe { CloseHandle(handle) };
             continue;
-        } else {
-            unsafe { caps.assume_init() }
-        };
+        }
+        let caps = unsafe { caps.assume_init() };
         unsafe { HidD_FreePreparsedData(prepared) };
         if caps.usage_page != USAGE_PAGE_VENDOR || u32::from(caps.feature_len) < SHORT_LEN {
             unsafe { CloseHandle(handle) };
