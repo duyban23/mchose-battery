@@ -20,11 +20,17 @@ but only the K7 Ultra has been verified.
 ## Features
 
 - One-shot battery read, console polling, or a system-tray icon.
-- Tray icon draws the battery percentage directly; hovering shows
-  `MCHOSE 90% 2.4G` and right-click offers **Refresh** / **Exit**.
+- Tray icon shows the battery percentage in bold Segoe UI with a thin level bar
+  and per-pixel-alpha text, sized for the display DPI. It follows the taskbar's
+  light/dark theme and colours by state: normal text colour when on battery,
+  red at or below 15%, green while charging, blue at 100% on power, grey when
+  no mouse answers. Hovering shows `MCHOSE 90% 2.4G`; right-click offers
+  **Refresh** / **Exit**.
 - Updates every 5 seconds.
 - Runs with no console window (`windows_subsystem = "windows"`).
 - Single-instance guard: launching it twice will not create a second tray icon.
+  The mutex is scoped to the user's SID, and an existing tray window only counts
+  when it belongs to another copy of this same executable.
 - Optional autostart at logon via the per-user `Run` registry key.
 
 ## Build
@@ -95,6 +101,8 @@ Protocol reference: [mchose-linux/PROTOCOL.md](https://github.com/alexfrih/mchos
 
 - The MCHOSE logo used by the Desktop shortcut is not included in this
   repository; it is copied locally from the MCHOSE HUB installation.
+- The tray icon style (percentage with a level bar, state colours, light/dark
+  taskbar support) is modelled after BatteryHub's notification-area icon.
 - Built and tested on Windows 11.
 
 ## License

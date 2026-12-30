@@ -193,7 +193,14 @@ fn read_identity(dev: &Device, last: &mut Option<Instant>) -> io::Result<Identit
     Err(io::Error::new(io::ErrorKind::InvalidData, "no valid identity reply from mouse"))
 }
 
-pub(crate) fn probe() -> Option<(String, String, u8)> {
+pub(crate) struct Reading {
+    pub(crate) long: String,
+    pub(crate) short: String,
+    pub(crate) battery: u8,
+    pub(crate) charging: bool,
+}
+
+pub(crate) fn probe() -> Option<Reading> {
     let mut last = None;
     let devices = open_candidates().ok()?;
     for dev in devices {
@@ -207,13 +214,14 @@ pub(crate) fn probe() -> Option<(String, String, u8)> {
                 3 => "BT",
                 _ => "other",
             };
-            let charge = if id.charging != 0 { " (charging)" } else { "" };
+            let charging = id.charging != 0;
+            let charge = if charging { " (charging)" } else { "" };
             let long = format!(
                 "battery: {}%{}  link: {}  model: {:04x}:{:04x}  fw: {}",
                 id.battery, charge, link, id.vid, id.pid, id.firmware
             );
             let short = format!("MCHOSE {}%{} {}", id.battery, charge, link);
-            return Some((long, short, id.battery));
+            return Some(Reading { long, short, battery: id.battery, charging });
         }
     }
     None

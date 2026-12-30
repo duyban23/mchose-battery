@@ -2,6 +2,7 @@
 
 use std::ffi::c_void;
 use std::io;
+use std::ptr;
 
 pub(crate) type Handle = *mut c_void;
 // Win32 BOOLEAN is 8-bit; only the low byte is defined by the HID ABI.
@@ -40,6 +41,21 @@ pub(crate) const TPM_RIGHTBUTTON: u32 = 2;
 pub(crate) const KEY_SET_VALUE: u32 = 0x0002;
 pub(crate) const REG_SZ: u32 = 1;
 pub(crate) const ERROR_ALREADY_EXISTS: i32 = 183;
+pub(crate) const RRF_RT_REG_DWORD: u32 = 0x10;
+pub(crate) const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+pub(crate) const SM_CXSMICON: i32 = 49;
+pub(crate) const DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2: Handle = (-4isize) as Handle;
+pub(crate) const MAX_MODULE_PATH: usize = 32768;
+
+pub(crate) const BI_RGB: u32 = 0;
+pub(crate) const DIB_RGB_COLORS: u32 = 0;
+pub(crate) const TRANSPARENT: i32 = 1;
+pub(crate) const DEFAULT_CHARSET: u32 = 1;
+pub(crate) const CLEARTYPE_QUALITY: u32 = 5;
+pub(crate) const DT_CENTER: u32 = 0x0001;
+pub(crate) const DT_VCENTER: u32 = 0x0004;
+pub(crate) const DT_SINGLELINE: u32 = 0x0020;
+pub(crate) const DT_NOPREFIX: u32 = 0x0800;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -151,6 +167,28 @@ pub(crate) struct NotifyIconDataW {
     pub(crate) balloon_icon: Handle,
 }
 
+#[repr(C)]
+#[derive(Default)]
+pub(crate) struct BitmapInfoHeader {
+    pub(crate) size: u32,
+    pub(crate) width: i32,
+    pub(crate) height: i32,
+    pub(crate) planes: u16,
+    pub(crate) bit_count: u16,
+    pub(crate) compression: u32,
+    pub(crate) size_image: u32,
+    pub(crate) x_pels_per_meter: i32,
+    pub(crate) y_pels_per_meter: i32,
+    pub(crate) clr_used: u32,
+    pub(crate) clr_important: u32,
+}
+
+#[repr(C)]
+pub(crate) struct BitmapInfo {
+    pub(crate) header: BitmapInfoHeader,
+    pub(crate) colors: [u32; 1],
+}
+
 #[link(name = "hid")]
 extern "system" {
     pub(crate) fn HidD_GetHidGuid(guid: *mut Guid);
@@ -178,7 +216,9 @@ extern "system" {
     pub(crate) fn GetModuleHandleW(name: *const u16) -> Handle;
     pub(crate) fn CreateMutexW(security: *mut c_void, initial_owner: i32, name: *const u16) -> Handle;
     pub(crate) fn GetCurrentProcess() -> Handle;
-    pub(crate) fn LocalFree(mem: Handle) -> Handle;
+    pub(crate) fn GetCurrentProcessId() -> u32;
+    pub(crate) fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Handle;
+    pub(crate) fn QueryFullProcessImageNameW(process: Handle, flags: u32, name: *mut u16, size: *mut u32) -> i32;
 }
 
 #[link(name = "user32")]
@@ -195,8 +235,6 @@ extern "system" {
     pub(crate) fn KillTimer(hwnd: Handle, id: usize) -> i32;
     pub(crate) fn CreateIconIndirect(info: *const IconInfo) -> Handle;
     pub(crate) fn DestroyIcon(icon: Handle) -> i32;
-    pub(crate) fn GetDC(hwnd: Handle) -> Handle;
-    pub(crate) fn ReleaseDC(hwnd: Handle, dc: Handle) -> i32;
     pub(crate) fn CreatePopupMenu() -> Handle;
     pub(crate) fn AppendMenuW(menu: Handle, flags: u32, id: usize, text: *const u16) -> i32;
     pub(crate) fn GetCursorPos(point: *mut Point) -> i32;
@@ -204,22 +242,25 @@ extern "system" {
     pub(crate) fn TrackPopupMenu(menu: Handle, flags: u32, x: i32, y: i32, reserved: i32, hwnd: Handle, rect: *const c_void) -> i32;
     pub(crate) fn DestroyMenu(menu: Handle) -> i32;
     pub(crate) fn FindWindowW(class: *const u16, window: *const u16) -> Handle;
+    pub(crate) fn GetWindowThreadProcessId(hwnd: Handle, pid: *mut u32) -> u32;
+    pub(crate) fn GetSystemMetrics(index: i32) -> i32;
+    pub(crate) fn GetSystemMetricsForDpi(index: i32, dpi: u32) -> i32;
+    pub(crate) fn GetDpiForSystem() -> u32;
+    pub(crate) fn SetProcessDpiAwarenessContext(context: Handle) -> i32;
 }
 
 #[link(name = "gdi32")]
 extern "system" {
     pub(crate) fn CreateCompatibleDC(dc: Handle) -> Handle;
-    pub(crate) fn CreateCompatibleBitmap(dc: Handle, width: i32, height: i32) -> Handle;
     pub(crate) fn CreateBitmap(width: i32, height: i32, planes: u32, bits_per_pixel: u32, bits: *const c_void) -> Handle;
+    pub(crate) fn CreateDIBSection(dc: Handle, info: *const BitmapInfo, usage: u32, bits: *mut *mut c_void, section: Handle, offset: u32) -> Handle;
     pub(crate) fn SelectObject(dc: Handle, object: Handle) -> Handle;
     pub(crate) fn DeleteObject(object: Handle) -> i32;
     pub(crate) fn DeleteDC(dc: Handle) -> i32;
-    pub(crate) fn FillRect(dc: Handle, rect: *const Rect, brush: Handle) -> i32;
-    pub(crate) fn CreateSolidBrush(color: u32) -> Handle;
     pub(crate) fn SetTextColor(dc: Handle, color: u32) -> u32;
     pub(crate) fn SetBkMode(dc: Handle, mode: i32) -> i32;
-    pub(crate) fn TextOutW(dc: Handle, x: i32, y: i32, text: *const u16, len: i32) -> i32;
     pub(crate) fn GetTextExtentPoint32W(dc: Handle, text: *const u16, len: i32, size: *mut Size) -> i32;
+    pub(crate) fn DrawTextW(dc: Handle, text: *const u16, len: i32, rect: *mut Rect, format: u32) -> i32;
     pub(crate) fn CreateFontW(
         height: i32, width: i32, escapement: i32, orientation: i32, weight: i32,
         italic: u32, underline: u32, strikeout: u32, charset: u32, out_precision: u32,
@@ -238,10 +279,10 @@ extern "system" {
     pub(crate) fn RegSetValueExW(key: Handle, name: *const u16, reserved: u32, kind: u32, data: *const u8, size: u32) -> i32;
     pub(crate) fn RegDeleteValueW(key: Handle, name: *const u16) -> i32;
     pub(crate) fn RegCloseKey(key: Handle) -> i32;
+    pub(crate) fn RegGetValueW(key: Handle, sub: *const u16, value: *const u16, flags: u32, kind: *mut u32, data: *mut c_void, size: *mut u32) -> i32;
     // These return Win32 BOOL (i32), not the 8-bit BOOLEAN used by hid.dll.
     pub(crate) fn OpenProcessToken(process: Handle, access: u32, token: *mut Handle) -> i32;
     pub(crate) fn GetTokenInformation(token: Handle, class: u32, buffer: *mut c_void, size: u32, needed: *mut u32) -> i32;
-    pub(crate) fn ConvertSidToStringSidW(sid: *mut c_void, text: *mut *const u16) -> i32;
 }
 
 pub(crate) fn last_error() -> io::Error {
@@ -250,4 +291,26 @@ pub(crate) fn last_error() -> io::Error {
 
 pub(crate) fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
+}
+
+/// Full path of this executable as UTF-16 without the trailing NUL. The buffer grows until
+/// `GetModuleFileNameW` reports a length below it; Windows returns the buffer size when the
+/// path does not fit, so a truncated path is never accepted (CWE-170).
+pub(crate) fn module_file_name() -> io::Result<Vec<u16>> {
+    let mut buf = vec![0u16; 260];
+    loop {
+        let len = unsafe { GetModuleFileNameW(ptr::null_mut(), buf.as_mut_ptr(), buf.len() as u32) } as usize;
+        if len == 0 {
+            return Err(last_error());
+        }
+        if len < buf.len() {
+            buf.truncate(len);
+            return Ok(buf);
+        }
+        if buf.len() >= MAX_MODULE_PATH {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "module path too long"));
+        }
+        let next = (buf.len() * 2).min(MAX_MODULE_PATH);
+        buf.resize(next, 0);
+    }
 }
