@@ -11,6 +11,7 @@ use crate::icon::{make_icon, taskbar_is_light};
 
 static mut TRAY: Option<NotifyIconDataW> = None;
 static mut TRAY_ICON: Handle = ptr::null_mut();
+static mut TASKBAR_CREATED: u32 = 0;
 
 fn set_status(text: &str, percent: Option<u8>, charging: bool, light: bool) {
     unsafe {
@@ -45,6 +46,14 @@ fn refresh() {
 
 extern "system" fn wnd_proc(hwnd: Handle, message: u32, wparam: usize, lparam: isize) -> isize {
     unsafe {
+        if TASKBAR_CREATED != 0 && message == TASKBAR_CREATED {
+            // Explorer restarted: its notification area forgets every icon, so add ours again.
+            if let Some(nid) = TRAY.as_ref() {
+                Shell_NotifyIconW(NIM_ADD, nid);
+            }
+            refresh();
+            return 0;
+        }
         match message {
             WM_TIMER if wparam == TIMER_ID => {
                 refresh();
@@ -207,6 +216,7 @@ pub(crate) fn run_tray() {
         // the tray must still start, guarded by the tray-window check alone.
         // Otherwise the handle is kept for the lifetime of this process.
 
+        TASKBAR_CREATED = RegisterWindowMessageW(wide("TaskbarCreated").as_ptr());
         let class_name = wide("MCHOSE_BATTERY_TRAY");
         let instance = GetModuleHandleW(ptr::null());
         let class = WndClassW {

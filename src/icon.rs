@@ -2,9 +2,10 @@
 //!
 //! The percentage is drawn in bold Segoe UI fitted to the icon's width, white-on-black so
 //! that its luminance becomes per-pixel alpha (GDI text has no alpha channel of its own),
-//! with a thin level bar underneath. Colours follow the taskbar's light/dark theme and the
-//! battery state: normal for most levels, red at or below [`LOW_BATTERY_PERCENT`], green
-//! while charging, blue at 100% on power, grey when there is no reading.
+//! with a thin level bar underneath. Colours come from the Blood palette and follow the
+//! taskbar's light/dark theme and the battery state: blood red normally, brighter alarm red
+//! at or below [`LOW_BATTERY_PERCENT`], success green while charging, bone at 100% on
+//! power, muted grey when there is no reading.
 
 use std::ffi::c_void;
 use std::mem::size_of;
@@ -22,20 +23,25 @@ fn split(color: u32) -> (u8, u8, u8) {
     (color as u8, (color >> 8) as u8, (color >> 16) as u8)
 }
 
+// Blood palette (pi-theme-blood): dark / light variants.
+fn normal_color(light: bool) -> u32 {
+    if light { rgb(0xc0, 0x15, 0x30) } else { rgb(0xe6, 0x2a, 0x45) }
+}
+
 fn charging_color(light: bool) -> u32 {
-    if light { rgb(16, 124, 16) } else { rgb(108, 203, 95) }
+    if light { rgb(0x4a, 0x6b, 0x36) } else { rgb(0x8f, 0xae, 0x7c) }
 }
 
 fn full_color(light: bool) -> u32 {
-    if light { rgb(0, 120, 212) } else { rgb(96, 205, 255) }
+    if light { rgb(0x75, 0x56, 0x00) } else { rgb(0xd1, 0xbc, 0x8c) }
 }
 
 fn low_color(light: bool) -> u32 {
-    if light { rgb(196, 30, 40) } else { rgb(255, 90, 90) }
+    if light { rgb(0xa8, 0x12, 0x2a) } else { rgb(0xff, 0x6a, 0x7f) }
 }
 
 fn unknown_color(light: bool) -> u32 {
-    if light { rgb(140, 140, 140) } else { rgb(130, 130, 130) }
+    if light { rgb(0x57, 0x4f, 0x47) } else { rgb(0xa2, 0xa2, 0xa2) }
 }
 
 fn level_color(percent: Option<u8>, charging: bool, light: bool) -> u32 {
@@ -49,7 +55,7 @@ fn level_color(percent: Option<u8>, charging: bool, light: bool) -> u32 {
             }
         }
         Some(p) if p <= LOW_BATTERY_PERCENT => low_color(light),
-        Some(_) => if light { rgb(20, 20, 20) } else { rgb(255, 255, 255) },
+        Some(_) => normal_color(light),
     }
 }
 
@@ -200,8 +206,8 @@ mod tests {
         assert_eq!(level_color(None, false, false), unknown_color(false));
         assert_eq!(level_color(None, false, true), unknown_color(true));
         assert_eq!(level_color(Some(15), false, false), low_color(false));
-        assert_eq!(level_color(Some(16), false, false), rgb(255, 255, 255));
-        assert_eq!(level_color(Some(16), false, true), rgb(20, 20, 20));
+        assert_eq!(level_color(Some(16), false, false), rgb(0xe6, 0x2a, 0x45));
+        assert_eq!(level_color(Some(16), false, true), rgb(0xc0, 0x15, 0x30));
         assert_eq!(level_color(Some(50), true, false), charging_color(false));
         assert_eq!(level_color(Some(100), true, false), full_color(false));
         assert_eq!(level_color(Some(100), true, true), full_color(true));
