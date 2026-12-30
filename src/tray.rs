@@ -118,17 +118,78 @@ extern "system" fn wnd_proc(hwnd: Handle, message: u32, wparam: usize, lparam: i
     }
 }
 
+#[repr(C)]
+struct SidAndAttributes {
+    sid: *mut c_void,
+    attributes: u32,
+}
+
+#[repr(C)]
+struct TokenUser {
+    user: SidAndAttributes,
+}
+
+const TOKEN_QUERY: u32 = 0x0008;
+const TOKEN_USER_CLASS: u32 = 1;
+
+// Per-user mutex name (CWE-667): a fixed name in Local\ can be pre-created by
+// any process in the session to block startup. Scoping the name to the
+// current user's SID stops another user in the same session from squatting
+// it; the tray-window check in run_tray covers the remaining same-user case.
+fn single_instance_name() -> String {
+    const FALLBACK: &str = "Local\\MCHOSE_Battery_SingleInstance";
+    unsafe {
+        let mut token: Handle = ptr::null_mut();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
+            return FALLBACK.to_string();
+        }
+        let mut needed: u32 = 0;
+        GetTokenInformation(token, TOKEN_USER_CLASS, ptr::null_mut(), 0, &mut needed);
+        // u64 words keep the TOKEN_USER buffer pointer-aligned.
+        let mut buf = vec![0u64; needed as usize / 8 + 1];
+        if needed == 0
+            || GetTokenInformation(token, TOKEN_USER_CLASS, buf.as_mut_ptr() as *mut c_void, needed, &mut needed) == 0
+        {
+            CloseHandle(token);
+            return FALLBACK.to_string();
+        }
+        let sid = (*(buf.as_ptr() as *const TokenUser)).user.sid;
+        let mut sid_text: *const u16 = ptr::null();
+        let name = if ConvertSidToStringSidW(sid, &mut sid_text) != 0 && !sid_text.is_null() {
+            let mut units = Vec::new();
+            let mut p = sid_text;
+            while *p != 0 {
+                units.push(*p);
+                p = p.add(1);
+            }
+            LocalFree(sid_text as Handle);
+            format!("Local\\MCHOSE_Battery_{}", String::from_utf16_lossy(&units))
+        } else {
+            FALLBACK.to_string()
+        };
+        CloseHandle(token);
+        name
+    }
+}
+
 pub(crate) fn run_tray() {
     unsafe {
         // One tray instance per session: a second launch must not add a duplicate icon.
-        let mutex_name = wide("Local\\MCHOSE_Battery_SingleInstance");
+        let mutex_name = wide(&single_instance_name());
         let mutex = CreateMutexW(ptr::null_mut(), 1, mutex_name.as_ptr());
         if mutex == ptr::null_mut() {
             return;
         }
         if io::Error::last_os_error().raw_os_error() == Some(ERROR_ALREADY_EXISTS) {
-            CloseHandle(mutex);
-            return;
+            // An existing mutex alone does not prove a legitimate instance is
+            // running (it may have been pre-created to block startup, CWE-667).
+            // Only defer to a real tray window; otherwise start anyway -- a
+            // second launch will then find this window and exit.
+            let class_name = wide("MCHOSE_BATTERY_TRAY");
+            if FindWindowW(class_name.as_ptr(), ptr::null()) != ptr::null_mut() {
+                CloseHandle(mutex);
+                return;
+            }
         }
         // Keep the mutex handle for the lifetime of this process.
 

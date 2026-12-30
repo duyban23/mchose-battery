@@ -177,6 +177,8 @@ extern "system" {
     pub(crate) fn GetModuleFileNameW(module: Handle, path: *mut u16, size: u32) -> u32;
     pub(crate) fn GetModuleHandleW(name: *const u16) -> Handle;
     pub(crate) fn CreateMutexW(security: *mut c_void, initial_owner: i32, name: *const u16) -> Handle;
+    pub(crate) fn GetCurrentProcess() -> Handle;
+    pub(crate) fn LocalFree(mem: Handle) -> Handle;
 }
 
 #[link(name = "user32")]
@@ -201,6 +203,7 @@ extern "system" {
     pub(crate) fn SetForegroundWindow(hwnd: Handle) -> i32;
     pub(crate) fn TrackPopupMenu(menu: Handle, flags: u32, x: i32, y: i32, reserved: i32, hwnd: Handle, rect: *const c_void) -> i32;
     pub(crate) fn DestroyMenu(menu: Handle) -> i32;
+    pub(crate) fn FindWindowW(class: *const u16, window: *const u16) -> Handle;
 }
 
 #[link(name = "gdi32")]
@@ -235,6 +238,10 @@ extern "system" {
     pub(crate) fn RegSetValueExW(key: Handle, name: *const u16, reserved: u32, kind: u32, data: *const u8, size: u32) -> i32;
     pub(crate) fn RegDeleteValueW(key: Handle, name: *const u16) -> i32;
     pub(crate) fn RegCloseKey(key: Handle) -> i32;
+    // These return Win32 BOOL (i32), not the 8-bit BOOLEAN used by hid.dll.
+    pub(crate) fn OpenProcessToken(process: Handle, access: u32, token: *mut Handle) -> i32;
+    pub(crate) fn GetTokenInformation(token: Handle, class: u32, buffer: *mut c_void, size: u32, needed: *mut u32) -> i32;
+    pub(crate) fn ConvertSidToStringSidW(sid: *mut c_void, text: *mut *const u16) -> i32;
 }
 
 pub(crate) fn last_error() -> io::Error {
